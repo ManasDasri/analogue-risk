@@ -5,6 +5,7 @@
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)](https://www.python.org/)
 [![Rust](https://img.shields.io/badge/rust-stable-orange.svg?logo=rust)](https://www.rust-lang.org/)
 [![PyO3](https://img.shields.io/badge/bindings-PyO3%20%2B%20maturin-6b4fbb.svg)](https://pyo3.rs/)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24795155.svg)](https://doi.org/10.5281/zenodo.24795155)
 [![FixMySlop grade](https://fix-my-slop.vercel.app/badge/ManasDasri/analogue-risk)](https://fix-my-slop.vercel.app/r/ManasDasri/analogue-risk)
 
 **Regime-conditioned analogue forecasting of market risk, with self-exciting tail-risk gating.**
@@ -47,7 +48,9 @@ idx, w = model.neighbours(embedding, targets, state=regime)  # the analogues beh
 
 The study was **pre-registered**: after a development study on 9 assets, eight hypotheses, the
 models, a list of 15 new assets and the analysis code were committed and tagged
-[`prereg-v1`](PREREGISTRATION.md) before any of those assets' data was downloaded.
+[`prereg-v1`](PREREGISTRATION.md) before any of those assets' data was downloaded
+(the tag is archived on Zenodo, [doi:10.5281/zenodo.24795156](https://doi.org/10.5281/zenodo.24795156); the archive is dated
+2026-12-03, so it shows the tag has not changed since then, not when it was made).
 **All eight came out as in development** ([`results/confirmatory/hypotheses.md`](results/confirmatory/hypotheses.md);
 no deviations: [`DEVIATIONS.md`](results/confirmatory/DEVIATIONS.md)). For H1, H2 and H7 that
 means no significant difference; these are non-rejections, not tests of equivalence.
@@ -252,8 +255,10 @@ results/        development e1..e8 tables (.md + .csv), confirmatory/, figures/,
 
 ## Citation
 
-If you use this code, please cite the accompanying papers (in preparation) by M. G. Dasari,
-V. KVS and K. N. Meera, Amrita Vishwa Vidyapeetham, Bengaluru.
+If you use this code, please cite the software ([doi:10.5281/zenodo.24795155](https://doi.org/10.5281/zenodo.24795155), which always
+resolves to the latest archived version; see [`CITATION.cff`](CITATION.cff)) and the accompanying
+papers (in preparation) by M. G. Dasari, V. KVS and K. N. Meera, Amrita Vishwa Vidyapeetham,
+Bengaluru.
 
 ## License
 
