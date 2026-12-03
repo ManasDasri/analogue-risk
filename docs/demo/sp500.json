@@ -1,0 +1,115 @@
+{
+ "series": "S&P 500 (^GSPC), daily",
+ "source": "Yahoo Finance, pinned snapshot",
+ "n": 24802,
+ "m": 4,
+ "seg": 5,
+ "h": 5,
+ "min_hist": 1000,
+ "cal": 7440,
+ "folds": [
+  [
+   7440,
+   10912
+  ],
+  [
+   10912,
+   14384
+  ],
+  [
+   14384,
+   17857
+  ],
+  [
+   17857,
+   21329
+  ],
+  [
+   21329,
+   24802
+  ]
+ ],
+ "params": {
+  "w": 20,
+  "delay": 5,
+  "h": 5,
+  "lookback": 1000000000,
+  "k": 20,
+  "kMin": 5,
+  "excl": 5,
+  "regime": true,
+  "warmup": 1055,
+  "bandwidth": 0.0,
+  "kernelBlock": 0
+ },
+ "first": "1927-12-30",
+ "last": "2026-09-29",
+ "columns": [
+  {
+   "name": "date",
+   "type": "int32",
+   "offset": 0,
+   "length": 24802
+  },
+  {
+   "name": "state",
+   "type": "uint8",
+   "offset": 99208,
+   "length": 24802
+  },
+  {
+   "name": "emb",
+   "type": "float64",
+   "offset": 124016,
+   "length": 99208
+  },
+  {
+   "name": "y",
+   "type": "float64",
+   "offset": 917680,
+   "length": 24802
+  },
+  {
+   "name": "loglong",
+   "type": "float64",
+   "offset": 1116096,
+   "length": 24802
+  },
+  {
+   "name": "close",
+   "type": "float32",
+   "offset": 1314512,
+   "length": 24802
+  },
+  {
+   "name": "realised",
+   "type": "float32",
+   "offset": 1413720,
+   "length": 24802
+  },
+  {
+   "name": "f_HAR",
+   "type": "float32",
+   "offset": 1512928,
+   "length": 24802
+  },
+  {
+   "name": "f_Analogue",
+   "type": "float32",
+   "offset": 1612136,
+   "length": 24802
+  },
+  {
+   "name": "f_Analogue+HAR",
+   "type": "float32",
+   "offset": 1711344,
+   "length": 24802
+  },
+  {
+   "name": "f_GARCH",
+   "type": "float32",
+   "offset": 1810552,
+   "length": 24802
+  }
+ ]
+}
