@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How does analogue-risk work?</title>
+<meta name="description" content="Forecasting market risk by finding the moments in the past that looked like now. A Rust + Python library with a pre-registered evaluation.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT@9..144,400,100&family=Karla:ital,wght@0,400;0,600;1,400&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/aeivrix/popconui@1.0.0/popconui.css"
+  integrity="sha384-meEcKmnwPToqciL/LahlTV7rR9bJ4kmjnkgvmGK+aGc3niFrtjpvoKRpMarEEUoS" crossorigin="anonymous">
+<style>
+  :root {
+    --paper: #f0f2f4; --ink: #281d1a; --sub: #373d49; --muted: #6b7280; --slate: #8b93a7;
+    --code: #e2e4e9; --frame: #1f1235; --blue: #2f6fdb; --orange: #e8673a;
+    --serif: "Fraunces", "Recoleta", ui-serif, Georgia, serif;
+    --sans: "Karla", system-ui, -apple-system, sans-serif;
+    --mono: Menlo, ui-monospace, SFMono-Regular, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--paper); color: var(--ink); scroll-behavior: smooth; scroll-padding-top: 84px; }
+  body { margin: 0; font: 17px/1.6 var(--sans); }
+  a { color: inherit; text-decoration-color: var(--slate); text-underline-offset: 3px; }
+  a:hover { text-decoration-color: var(--ink); }
+
+  header { position: sticky; top: 0; z-index: 5; height: 60px; background: var(--paper); border-bottom: 1px solid var(--slate); }
+  header .in { max-width: 1120px; margin: 0 auto; padding: 0 32px; height: 100%; display: flex; align-items: center; justify-content: space-between; }
+  .word { font: 400 26px var(--serif); font-variation-settings: "SOFT" 100; text-decoration: none; }
+  .icon-link { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; font-size: 15px; }
+
+  .layout { display: grid; grid-template-columns: 300px minmax(0, 620px); gap: 0; padding: 0 32px; }
+  nav.toc { position: sticky; top: 92px; align-self: start; font-size: 14.5px; line-height: 1.45; padding-top: 30px; }
+  nav.toc a { display: block; text-decoration: none; padding: 1.5px 0; color: var(--ink); }
+  nav.toc a.sub { padding-left: 16px; }
+  nav.toc a.on { color: var(--blue); }
+
+  main { padding: 100px 0 120px; }
+  h1 { font: 400 64px/1 var(--serif); font-variation-settings: "SOFT" 100; margin: 0 0 40px; letter-spacing: -.5px; }
+  .blurb { font: 18px/28px var(--mono); margin: 0; }
+  .byline { display: flex; justify-content: space-between; color: var(--muted); font-size: 15px; margin: 120px 0 64px; gap: 16px; flex-wrap: wrap; }
+  h2 { font: 400 30px/48px var(--serif); font-variation-settings: "SOFT" 100; margin: 72px 0 12px; }
+  h3 { font: 400 24px/1.6 var(--sans); color: var(--sub); margin: 48px 0 8px; }
+  p, li { margin: 0 0 16px; }
+  ol, ul { padding-left: 28px; }
+  li::marker { color: var(--slate); }
+  code { font: 14px var(--mono); background: var(--code); padding: 2px 4px; border-radius: 2px; }
+  pre { position: relative; background: #fff; border: 2px solid var(--frame); border-radius: 6px; padding: 24px; overflow-x: auto; margin: 24px 0 32px; }
+  pre code { background: none; padding: 0; font-size: 14px; line-height: 1.7; }
+  pre .cm { color: var(--muted); }
+  .copy { position: absolute; top: 10px; right: 10px; background: var(--paper); border: 1px solid var(--slate); border-radius: 4px; padding: 4px 8px; cursor: pointer; color: var(--ink); display: inline-flex; gap: 6px; align-items: center; font: 13px var(--sans); }
+  blockquote { margin: 24px 0; padding: 0 0 0 18px; border-left: 3px solid var(--slate); color: #5a6478; }
+  figure { margin: 40px 0; }
+  figure img { width: 100%; display: block; mix-blend-mode: multiply; }
+  figcaption { font-size: 14.5px; color: var(--muted); margin-top: 10px; }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; margin: 24px 0 8px; }
+  th, td { text-align: left; padding: 9px 10px 9px 0; border-bottom: 1px solid #d5d9e0; vertical-align: top; }
+  th { font-weight: 600; color: var(--sub); }
+  td:first-child { font-family: var(--mono); font-size: 13.5px; color: var(--muted); }
+  .verdict { white-space: nowrap; }
+
+  /* the analogue picker */
+  .widget { margin: 40px 0 48px; }
+  .widget .call { font: 17px var(--mono); text-align: center; margin-bottom: 22px; }
+  .strip { display: grid; grid-template-columns: repeat(16, 1fr); gap: 8px; }
+  .cell { aspect-ratio: 1 / 1.45; border: 1.5px solid var(--slate); border-radius: 6px; background: #fff; position: relative; transition: background .2s, border-color .2s; }
+  .cell.dash { border-style: dashed; background: none; }
+  .cell.now { border-color: var(--ink); border-width: 2px; background: var(--ink); }
+  .cell.pick { background: var(--blue); border-color: var(--blue); }
+  .cell.blocked { background: repeating-linear-gradient(135deg, #fff 0 3px, #dfe3ea 3px 5px); }
+  .cell i { position: absolute; left: 0; right: 0; bottom: 5px; margin: 0 auto; width: 5px; background: var(--slate); border-radius: 2px; }
+  .cell.pick i { background: #fff; }
+  .axis { display: flex; justify-content: space-between; font: 12.5px var(--mono); color: var(--muted); margin-top: 8px; }
+  .controls { display: flex; gap: 22px; justify-content: center; margin-top: 22px; flex-wrap: wrap; font-size: 15px; }
+  .controls label { display: flex; gap: 10px; align-items: center; }
+  .controls input { accent-color: var(--ink); width: 92px; }
+  .controls output { font-family: var(--mono); min-width: 1.5em; }
+  .legend { display: flex; gap: 18px; justify-content: center; margin-top: 14px; font-size: 13.5px; color: var(--muted); flex-wrap: wrap; }
+  .legend span { display: inline-flex; gap: 6px; align-items: center; }
+  .legend b { width: 12px; height: 15px; border: 1.5px solid var(--slate); border-radius: 3px; display: inline-block; background: #fff; }
+  .legend b.pick { background: var(--blue); border-color: var(--blue); }
+  .legend b.blocked { background: repeating-linear-gradient(135deg, #fff 0 3px, #dfe3ea 3px 5px); }
+  .legend b.dash { border-style: dashed; background: none; }
+  .legend b.now { background: var(--ink); border-color: var(--ink); }
+
+  .links { display: flex; gap: 22px; flex-wrap: wrap; margin: 24px 0; }
+  .links a { display: inline-flex; gap: 8px; align-items: center; text-decoration: none; border-bottom: 1px solid var(--slate); padding-bottom: 2px; }
+  footer { color: var(--muted); font-size: 14px; border-top: 1px solid #d5d9e0; margin-top: 96px; padding-top: 24px; }
+
+  @media (max-width: 1000px) {
+    .layout { grid-template-columns: minmax(0, 1fr); padding: 0 22px; }
+    nav.toc { display: none; }
+    main { padding-top: 56px; }
+    h1 { font-size: 46px; }
+    .byline { margin: 64px 0 40px; }
+    .strip { gap: 4px; }
+  }
+</style>
+</head>
+<body>
+<header><div class="in">
+  <a class="word" href="#">analogue-risk</a>
+  <a class="icon-link" href="https://github.com/ManasDasri/analogue-risk" aria-label="Source on GitHub">
+    <span class="popcon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 19c-4.3 1.4 -4.3 -2.5 -6 -3m12 5v-3.5c0 -1 .1 -1.4 -.5 -2c2.8 -.3 5.5 -1.4 5.5 -6a4.6 4.6 0 0 0 -1.3 -3.2a4.2 4.2 0 0 0 -.1 -3.2s-1.1 -.3 -3.5 1.3a12.3 12.3 0 0 0 -6.2 0c-2.4 -1.6 -3.5 -1.3 -3.5 -1.3a4.2 4.2 0 0 0 -.1 3.2a4.6 4.6 0 0 0 -1.3 3.2c0 4.6 2.7 5.7 5.5 6c-.6 .6 -.6 1.2 -.5 2v3.5"/></svg></span>
+  </a>
+</div></header>
+
+<div class="layout">
+<nav class="toc" aria-label="Contents">
+  <a href="#idea">The idea</a>
+  <a class="sub" href="#shape">A volatility shape</a>
+  <a class="sub" href="#picking">Picking analogues</a>
+  <a class="sub" href="#regimes">Calm and stormy regimes</a>
+  <a href="#direction">Why risk, not direction</a>
+  <a href="#test">Testing it honestly</a>
+  <a class="sub" href="#prereg">Pre-registration</a>
+  <a class="sub" href="#findings">What held up</a>
+  <a href="#use">Using it</a>
+  <a class="sub" href="#install">Install</a>
+  <a class="sub" href="#reproduce">Reproduce the paper</a>
+  <a href="#limits">Limitations</a>
+  <a href="#papers">Papers and citation</a>
+</nav>
+
+<main>
+  <h1>How does <span style="white-space:nowrap">analogue-risk</span> work?</h1>
+  <p class="blurb">Forecasting market risk by finding the moments in the past that looked like now.</p>
+  <div class="byline">
+    <span>Manas Ganesh Dasari, Vishal KVS, K. N. Meera</span>
+    <span>Amrita Vishwa Vidyapeetham · v2.0.0</span>
+  </div>
+
+  <p>Weather forecasters had a trick before computers could simulate the atmosphere: look through old
+  charts for a day that looked like today, and forecast whatever happened next. It's called the
+  <em>method of analogues</em>. <code>analogue-risk</code> applies it to markets. It doesn't try to
+  guess where the price goes next. It asks <em>how much</em> the price is likely to move.</p>
+  <p>It's a Rust core with a Python interface, and it was tested with a pre-registered study on 15
+  assets it had never seen. This page walks through how it works and what that study found.</p>
+
+  <h2 id="idea">The idea</h2>
+  <h3 id="shape">A volatility shape</h3>
+  <p>At every bar, the model describes the recent past as a short <em>shape</em>: the log variance of
+  returns in each of the last <code>m</code> segments (four by default), measured relative to the
+  asset's long-run level. A shape like <em>quiet, quiet, busier, spike</em> is the kind of thing it
+  looks for.</p>
+  <p>Then it searches the whole history for the shapes closest to today's, and averages what came
+  next. In the chart below, the blue line is the shape at one moment on Bitcoin's hourly chart. The
+  grey lines are the ten nearest past shapes, and the dashed line is the forecast they produce.</p>
+  <figure>
+    <img src="img/fig_analogue_explanation.png" alt="Line chart: the current volatility shape over four segments, ten grey historical analogues that follow a similar path, the dashed analogue forecast for the next 24 hours and the realised value.">
+    <figcaption>One forecast, explained by its analogues. From
+      <a href="https://github.com/ManasDasri/analogue-risk/blob/main/results/figures/fig_analogue_explanation.png"><code>results/figures</code></a>.</figcaption>
+  </figure>
+  <p>In nearest-neighbour mode, every forecast comes with the analogues behind it, so you can see which
+  past moments produced any prediction.</p>
+
+  <h3 id="picking">Picking analogues</h3>
+  <p>Picking "the nearest past shapes" has two traps, and the engine guards against both.</p>
+  <p>The first is <strong>peeking</strong>. A past moment is only useful once you know what happened
+  after it. If the horizon is <code>h</code> bars, the most recent <code>h</code> bars (today included) don't
+  have a complete outcome yet, so they can't be used.</p>
+  <p>The second is <strong>near-duplicates</strong>. Neighbouring bars look almost identical, so a
+  naive search returns ten copies of the same week. The engine requires analogues to be at least
+  <code>h</code> bars apart, so their outcome windows never overlap.</p>
+  <p>Try it below, and drop the exclusion to 1 to watch the picks bunch together. Each box is a past bar, and the bar inside it shows how close its shape is to today's (taller is closer).</p>
+
+  <div class="widget" id="picker">
+    <div class="call">model.neighbours(k=<span id="kOut">3</span>, exclusion=<span id="eOut">3</span>)</div>
+    <div class="strip" id="strip" aria-label="Past bars, with chosen analogues highlighted"></div>
+    <div class="axis"><span>oldest</span><span>today →</span></div>
+    <div class="controls">
+      <label>k <input id="k" type="range" min="1" max="5" value="3"><output id="kVal">3</output></label>
+      <label>exclusion <input id="e" type="range" min="1" max="5" value="3"><output id="eVal">3</output></label>
+      <label>horizon <input id="h" type="range" min="1" max="4" value="2"><output id="hVal">2</output></label>
+    </div>
+    <div class="legend">
+      <span><b class="pick"></b>analogue</span>
+      <span><b class="blocked"></b>too close to one</span>
+      <span><b class="dash"></b>outcome not known yet</span>
+      <span><b class="now"></b>today</span>
+    </div>
+  </div>
+  <blockquote>The similarity scores here are made up for the illustration. The rule is the real one:
+  closest first, skip anything within the exclusion zone, never touch an anchor whose outcome
+  isn't in yet (<a href="https://github.com/ManasDasri/analogue-risk/blob/main/src/analog.rs"><code>src/analog.rs</code></a>).</blockquote>
+
+  <h3 id="regimes">Calm and stormy regimes</h3>
+  <p>Markets switch between calm and stormy stretches. The engine labels each bar as one or the
+  other (is the 14-bar ATR above its long moving average?) and picks <code>k</code> analogues from
+  <em>each</em> regime. A two-state Markov chain, fitted on recent transitions, estimates how likely
+  the next <code>h</code> bars are to be stormy. The two groups are blended with those odds.</p>
+  <p>A smoother variant drops the hard top-<code>k</code> cut and weights every past moment by a
+  Gaussian kernel of its distance. In the study, that variant beat the plain nearest-neighbour
+  search (H4 below), so it's the recommended setting for new work.</p>
+
+  <h2 id="direction">Why risk, not direction</h2>
+  <p>This project started as a TradingView strategy: a one-dimensional nearest-neighbour match on
+  20-bar returns, a Markov volatility regime, a Poisson "crash gate" and Kelly sizing, all used to
+  predict whether price would go <em>up</em> or <em>down</em>.</p>
+  <p>Version 2 kept that architecture, ported the original strategy line by line to Rust
+  (<a href="https://github.com/ManasDasri/analogue-risk/blob/main/src/legacy.rs"><code>src/legacy.rs</code></a>),
+  and evaluated both versions out of sample. Direction didn't hold up: across 15 new assets the
+  mean information coefficient was +0.003 (p = 0.60). Volatility, on the other hand, clusters. A
+  quiet market tends to stay quiet and a violent one stays violent, which gives analogues something
+  real to find. So the project moved from forecasting direction to forecasting risk.</p>
+
+  <h2 id="test">Testing it honestly</h2>
+  <h3 id="prereg">Pre-registration</h3>
+  <p>The model was designed on 9 development assets. Then the eight hypotheses, the models, a list
+  of 15 new assets and the analysis code were committed and tagged
+  <a href="https://github.com/ManasDasri/analogue-risk/tree/prereg-v1"><code>prereg-v1</code></a>
+  <em>before</em> any data for those assets was downloaded. The confirmatory run used that code
+  unchanged (<a href="https://github.com/ManasDasri/analogue-risk/blob/main/results/confirmatory/DEVIATIONS.md">deviations: none</a>).</p>
+  <p>Every forecast is walk-forward: the first 30% of each series is for calibration, and the rest
+  is split into five folds. Each fold only uses parameters fitted on data before it. Benchmarks
+  are the standard ones: EWMA, GARCH(1,1), HAR, gradient-boosted trees, Hawkes processes and
+  filtered historical simulation.</p>
+
+  <h3 id="findings">What held up</h3>
+  <p>Results on the 15 confirmatory assets (25 series once each daily asset's two horizons are
+  counted). Holm-adjusted p-values are in
+  <a href="https://github.com/ManasDasri/analogue-risk/blob/main/results/confirmatory/hypotheses.md"><code>results/confirmatory/hypotheses.md</code></a>.</p>
+  <table>
+    <thead><tr><th></th><th>Question</th><th>Answer</th></tr></thead>
+    <tbody>
+      <tr><td>H1</td><td>Do analogues predict price <strong>direction</strong>?</td><td>No. Mean IC +0.003, p = 0.60</td></tr>
+      <tr><td>H2</td><td>Analogue+HAR vs HAR for volatility</td><td>No significant difference. Median QLIKE ratio 1.001</td></tr>
+      <tr><td>H3</td><td>Analogue alone vs HAR</td><td>Worse. Ratio 1.087, Holm p &lt; 0.001</td></tr>
+      <tr><td>H4</td><td>Gaussian kernel vs nearest neighbours</td><td>Better. Ratio 0.953, Holm p &lt; 10⁻⁶</td></tr>
+      <tr><td>H5</td><td>Gradient-boosted trees vs HAR</td><td>Worse. Ratio 1.42</td></tr>
+      <tr><td>H6</td><td>Hawkes vs the original Poisson crash gate</td><td>Better. Log-loss ratio 0.85</td></tr>
+      <tr><td>H7</td><td>Analogue/FHS blend vs FHS for VaR/ES</td><td>No significant difference</td></tr>
+      <tr><td>H8</td><td>Volatility targeting vs buy &amp; hold</td><td>Lower drawdown on 15/15 assets</td></tr>
+    </tbody>
+  </table>
+  <figure>
+    <img src="img/fig_hypotheses.png" alt="Three dot plots of per-series log QLIKE ratios for development and confirmatory series: Analogue+HAR vs HAR centred on zero, Analogue vs HAR above zero, and kernel vs kNN below zero.">
+    <figcaption>Each dot is one series. Left of the dotted line means the first model had lower
+      loss. From <a href="https://github.com/ManasDasri/analogue-risk/blob/main/results/figures/fig_hypotheses.png"><code>results/figures</code></a>.</figcaption>
+  </figure>
+  <p>On its own, the analogue model is a decent volatility forecaster but not better than HAR, the
+  standard benchmark. Averaged with HAR it matches HAR. The parts that clearly hold up are the
+  kernel variant, the Hawkes tail gate, and volatility targeting for drawdowns. For targeting, the
+  median drawdown fell by 5.6 percentage points while the Sharpe ratio fell slightly (median −0.015)
+  (<a href="https://github.com/ManasDasri/analogue-risk/blob/main/results/confirmatory/e5_overlay.md"><code>e5_overlay</code></a>).</p>
+  <p>The robustness checks in the
+  <a href="https://github.com/ManasDasri/analogue-risk#robustness-dividend-adjusted-prices">README</a>
+  (dividend-adjusted prices, automatic bootstrap block lengths, rolling HAR, 5-minute realised
+  variance for crypto) don't change any headline result.</p>
+
+  <h2 id="use">Using it</h2>
+  <h3 id="install">Install</h3>
+  <p>It isn't on PyPI yet, so install from source. You'll need a Rust toolchain.</p>
+  <pre><code>pip install git+https://github.com/ManasDasri/analogue-risk</code></pre>
+  <p>A volatility forecast from hourly Bitcoin bars:</p>
+  <pre><code>from analogue_risk import Analogue, volatility_forecast
+from analogue_risk.data import binance
+
+<span class="cm"># open/high/low/close DataFrame, then next-day variance</span>
+prices = binance("BTCUSDT", "1h")
+vf = volatility_forecast(prices, horizon=24)
+print(vf.tail())
+
+<span class="cm"># the general engine: any causal features, any targets</span>
+model = Analogue(horizon=5, k=20)
+F = model.forecast(embedding, targets, state=regime)
+<span class="cm"># the analogues behind each forecast</span>
+idx, w = model.neighbours(embedding, targets, state=regime)</code></pre>
+  <p>The core is parallel Rust. With the history capped at 5,000 bars it runs at about 30,000
+  bars a second on 10 cores. A full search over 200,000 bars takes about 90 seconds
+  (<a href="https://github.com/ManasDasri/analogue-risk/blob/main/results/e7_speed.md"><code>e7_speed</code></a>).
+  The <a href="https://github.com/ManasDasri/analogue-risk/blob/main/docs/api.md">API reference</a>
+  and three executed
+  <a href="https://github.com/ManasDasri/analogue-risk/tree/main/docs/tutorials">tutorial notebooks</a>
+  cover the rest.</p>
+
+  <h3 id="reproduce">Reproduce the paper</h3>
+  <p>Every series in the paper is pinned by its last bar, row count and a SHA-256 of the cleaned
+  data, so a fresh download either reproduces the published numbers or warns you that the source
+  has changed.</p>
+  <pre><code>git clone https://github.com/ManasDasri/analogue-risk
+cd analogue-risk
+uv venv --python 3.12
+uv pip install maturin numpy pandas scipy matplotlib \
+  scikit-learn tabulate pytest
+.venv/bin/maturin develop --release
+.venv/bin/python -m pytest tests
+<span class="cm"># development tables -> results/ (about 35 min on an M4)</span>
+.venv/bin/python -m analogue_risk.experiments
+.venv/bin/python -m analogue_risk.hypotheses results/confirmatory</code></pre>
+
+  <h2 id="limits">Limitations</h2>
+  <ul>
+    <li>The direction results cover price-only analogue features at 20-bar horizons. They don't rule
+      out predictability from other information.</li>
+    <li>Daily S&amp;P 500 data before 1962 has close prices only.</li>
+    <li>The volatility-targeting overlay ignores financing and cash yield.</li>
+    <li>Analogue+HAR uses fixed equal weights. Learned weights weren't tested.</li>
+    <li>PAXG is a gold-backed token, not spot gold, and its early history is thinly traded.</li>
+  </ul>
+
+  <h2 id="papers">Papers and citation</h2>
+  <p>Two manuscripts are in preparation: a research paper and a software paper for SoftwareX.</p>
+  <div class="links">
+    <a href="https://github.com/ManasDasri/analogue-risk/blob/main/paper/research/main.pdf">
+      <span class="popcon"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 3.5H7A1.5 1.5 0 0 0 5.5 5v14A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3.5V8h4.5"/><path class="pc pc-draw" pathLength="1" d="M9 9h2M9 12.5h6M9 16h6"/></svg></span>
+      Research paper (PDF)</a>
+    <a href="https://github.com/ManasDasri/analogue-risk/blob/main/paper/softwarex/main.pdf">
+      <span class="popcon"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 3.5H7A1.5 1.5 0 0 0 5.5 5v14A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3.5V8h4.5"/><path class="pc pc-draw" pathLength="1" d="M9 9h2M9 12.5h6M9 16h6"/></svg></span>
+      Software paper (PDF)</a>
+    <a href="https://github.com/ManasDasri/analogue-risk">
+      <span class="popcon"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><g class="pc pc-fly"><path d="M7 17 17 7"/><path d="M8.5 7H17v8.5"/></g></svg></span>
+      Source on GitHub</a>
+  </div>
+  <p>If you use the code, cite it with
+  <a href="https://github.com/ManasDasri/analogue-risk/blob/main/CITATION.cff"><code>CITATION.cff</code></a>
+  (GitHub's "Cite this repository" button reads it).</p>
+
+  <footer>
+    MIT licence for the source code. The underlying method is also the subject of a patent by the
+    authors. Icons from <a href="https://aeivrix.github.io/popconui">popconui</a>.
+  </footer>
+</main>
+</div>
+
+<script>
+// Analogue picker: the same greedy rule as src/analog.rs, on made-up similarities.
+const N = 16, strip = document.getElementById('strip');
+// smooth on purpose: neighbouring bars look alike, which is why the exclusion zone exists
+const sim = Array.from({ length: N }, (_, i) => Math.max(0.08, 0.5 + 0.32 * Math.sin(i * 0.8 - 1.2) + 0.12 * Math.sin(i * 2.3)));
+const val = (id) => +document.getElementById(id).value;
+function draw() {
+  const k = val('k'), excl = val('e'), h = val('h'), now = N - 1;
+  for (const [id, v] of [['kVal', k], ['eVal', excl], ['hVal', h], ['kOut', k], ['eOut', excl]]) document.getElementById(id).textContent = v;
+  const usable = [...Array(now - h + 1).keys()];           // anchors j <= now - h have a known outcome
+  const picks = [];
+  for (const j of usable.sort((a, b) => sim[b] - sim[a] || a - b)) {
+    if (picks.length === k) break;
+    if (picks.every((p) => Math.abs(p - j) >= excl)) picks.push(j);
+  }
+  strip.innerHTML = sim.map((s, j) => {
+    let c = 'cell';
+    if (j === now) c += ' now';
+    else if (j > now - h) c += ' dash';
+    else if (picks.includes(j)) c += ' pick';
+    else if (picks.some((p) => Math.abs(p - j) < excl)) c += ' blocked';
+    return `<div class="${c}">${j === now || j > now - h ? '' : `<i style="height:${Math.round(s * 78)}%"></i>`}</div>`;
+  }).join('');
+}
+for (const id of ['k', 'e', 'h']) document.getElementById(id).addEventListener('input', draw);
+draw();
+
+// copy buttons on code blocks
+const copyIcon = '<span class="popcon"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="8.5" y="8.5" width="12" height="12" rx="2"/><path class="pc pc-back" d="M15.5 8.5v-3a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3"/></svg></span>';
+for (const pre of document.querySelectorAll('pre')) {
+  const b = document.createElement('button');
+  b.className = 'copy'; b.type = 'button'; b.innerHTML = copyIcon + 'Copy';
+  b.addEventListener('click', async () => {
+    await navigator.clipboard.writeText(pre.querySelector('code').innerText);
+    b.lastChild.textContent = 'Copied'; setTimeout(() => (b.lastChild.textContent = 'Copy'), 1500);
+  });
+  pre.append(b);
+}
+
+// highlight the TOC entry for the section in view
+const links = [...document.querySelectorAll('nav.toc a')];
+const io = new IntersectionObserver((es) => {
+  for (const e of es) if (e.isIntersecting) links.forEach((a) => a.classList.toggle('on', a.getAttribute('href') === '#' + e.target.id));
+}, { rootMargin: '-80px 0px -70% 0px' });
+document.querySelectorAll('main h2[id], main h3[id]').forEach((h) => io.observe(h));
+</script>
+</body>
+</html>
