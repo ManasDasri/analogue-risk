@@ -7,7 +7,7 @@ name = "analogue-risk"
 version = "2.0.0"
 description = "Fast, leakage-safe regime-conditioned analogue forecasting of financial risk"
 readme = "README.md"
-license = "MIT"
+license = "Apache-2.0"
 license-files = ["LICENSE"]
 authors = [{ name = "Manas Ganesh Dasari" }, { name = "Vishal KVS" }, { name = "K. N. Meera" }]
 requires-python = ">=3.12"

@@ -45,7 +45,7 @@ jobs:
           pip install maturin numpy pandas scipy matplotlib scikit-learn tabulate pytest
           maturin develop --release
       - name: Clippy
-        run: cargo clippy --release -- -D clippy::correctness
+        run: cargo clippy --release -- -D warnings
       - name: Rust unit tests
         run: |
           if [ -f .venv/Scripts/activate ]; then . .venv/Scripts/activate; else . .venv/bin/activate; fi

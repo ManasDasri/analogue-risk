@@ -11,6 +11,7 @@ pub const END: u8 = 5;
 /// Target = rr * sd. Held for at most `max_hold` bars, then exited at the next open.
 /// If stop and target are both touched inside one bar, the stop is assumed first (conservative).
 /// Returns (exit bar, exit price, reason).
+#[allow(clippy::too_many_arguments)]
 pub fn simulate(
     o: &[f64],
     h: &[f64],
@@ -85,6 +86,7 @@ pub struct Trades {
 
 /// Signals decided at the close of bar t are filled at the open of t+1, one position at a time.
 /// Returns the mark-to-market equity at every close (starting at 1.0) and the trade log.
+#[allow(clippy::too_many_arguments)]
 pub fn run(
     o: &[f64],
     h: &[f64],

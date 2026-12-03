@@ -29,17 +29,19 @@ MANIFEST = json.loads((Path(__file__).with_name("data_manifest.json")).read_text
 COLS = ["open", "high", "low", "close", "volume"]
 
 
-def _get_bytes(url):
-    """GET a file; None for 404. Retries transient failures (timeouts, 5xx) with backoff."""
+def _get_bytes(url, timeout=60):
+    """GET a file; None for 404. Retries transient failures (timeouts, 5xx, 429 rate limits) with
+    backoff; other HTTP errors (e.g. 400 for an unknown symbol, 451 when geo-blocked) are raised
+    at once."""
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
     for attempt in range(5):
         try:
-            with urllib.request.urlopen(req, timeout=60) as r:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
                 return r.read()
         except urllib.error.HTTPError as e:
             if e.code == 404:
                 return None
-            if e.code < 500 or attempt == 4:
+            if (e.code < 500 and e.code != 429) or attempt == 4:
                 raise
         except (TimeoutError, urllib.error.URLError, ConnectionError):
             if attempt == 4:
@@ -48,15 +50,10 @@ def _get_bytes(url):
 
 
 def _get(url):
-    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-    for attempt in range(5):
-        try:
-            with urllib.request.urlopen(req, timeout=30) as r:
-                return json.load(r)
-        except Exception:
-            if attempt == 4:
-                raise
-            time.sleep(2**attempt)
+    blob = _get_bytes(url, timeout=30)
+    if blob is None:
+        raise urllib.error.HTTPError(url, 404, "Not Found", None, None)
+    return json.loads(blob)
 
 
 def digest(df):
@@ -67,7 +64,7 @@ def digest(df):
 def _cached(name, fetch):
     path = DATA / f"{name}.csv.gz"
     if not path.exists():
-        DATA.mkdir(exist_ok=True)
+        DATA.mkdir(parents=True, exist_ok=True)
         fetch().to_csv(path, date_format="%Y-%m-%d %H:%M:%S")
     df = pd.read_csv(path, index_col=0)
     df.index = pd.to_datetime(df.index, format="ISO8601")
@@ -91,12 +88,25 @@ def _clean(df):
     return df[ok & ~df.index.duplicated()].sort_index()
 
 
+def _from(df, start):
+    """Bars from `start` on. The cache is keyed by symbol and interval only, so a later `start` is
+    applied here; for an earlier one than the cached download, delete the file in DATA."""
+    return df[df.index >= pd.Timestamp(start)]
+
+
+def _binance_source():
+    # SQ_BINANCE_SOURCE is the name from before the package was renamed; still honoured
+    return os.environ.get("ANALOGUE_RISK_BINANCE_SOURCE") or os.environ.get("SQ_BINANCE_SOURCE")
+
+
 def binance(symbol, interval="1h", start="2018-01-01"):
     """Binance spot klines. Uses the REST API, or the public bulk archive (data.binance.vision) when
-    the API is unreachable or geo-blocked (HTTP 451/403), or when SQ_BINANCE_SOURCE=archive."""
+    the API is unreachable or geo-blocked (HTTP 451/403), or when
+    ANALOGUE_RISK_BINANCE_SOURCE=archive. Unpinned series are cached on first download and not
+    refreshed; delete the cached file to update."""
 
     def fetch():
-        if os.environ.get("SQ_BINANCE_SOURCE") != "archive":
+        if _binance_source() != "archive":
             try:
                 return _binance_api(symbol, interval, start)
             except urllib.error.HTTPError as e:
@@ -105,7 +115,7 @@ def binance(symbol, interval="1h", start="2018-01-01"):
                 warnings.warn(f"Binance API refused the request (HTTP {e.code}); using data.binance.vision")
         return _binance_archive(symbol, interval, start)
 
-    return _cached(f"binance_{symbol}_{interval}", fetch)
+    return _from(_cached(f"binance_{symbol}_{interval}", fetch), start)
 
 
 def _klines_frame(rows):
@@ -178,13 +188,15 @@ def yahoo(symbol, start="1990-01-01", adjusted=False):
         return df
 
     name = f"yahoo_{symbol.replace('^', '').replace('=', '')}_1d" + ("_adj" if adjusted else "")
-    return drop_bad_ticks(_cached(name, fetch))
+    return _from(drop_bad_ticks(_cached(name, fetch)), start)
 
 
 def drop_bad_ticks(df, k=8.0, reversal=0.7, window=20):
     """Drop isolated bad prints: bars whose log return exceeds k trailing standard deviations AND is
     reversed by more than `reversal` of its size on the next bar. Genuine large moves rarely
-    reverse that fast; data errors (e.g. Yahoo EUR/USD on 2008-12-08, +16% then -14%) do."""
+    reverse that fast; data errors (e.g. Yahoo EUR/USD on 2008-12-08, +16% then -14%) do.
+    It looks one bar ahead, so it can never flag the latest bar: fine for history, but a live
+    feed's last print is passed through unchecked."""
     r = np.log(df.close).diff()
     sd = r.rolling(window, min_periods=window).std().shift()
     nxt = r.shift(-1)

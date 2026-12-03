@@ -294,7 +294,10 @@ def folds(n, start, k=5):
 
 def walk_forward(mkt, base, grid, allow, bounds, score):
     """Per fold, pick the grid config with the best in-sample `score` on [warmup, fold start),
-    then take its returns over the fold. Returns (OOS per-bar returns, chosen configs, all runs)."""
+    then take its returns over the fold. Returns (OOS per-bar returns, chosen configs, all runs).
+    Each config is backtested once over the whole series and the folds stitch per-bar returns, so
+    a fold's returns can include a position its chosen config opened before the fold began, while
+    another config was the one selected (a standard approximation)."""
     runs = {g: run_v2(mkt, replace(base, **dict(g)), allow) for g in grid}
     rets = {g: returns(r["eq"]) for g, r in runs.items()}
     out = np.zeros(mkt.n)

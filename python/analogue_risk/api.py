@@ -13,6 +13,7 @@ import numpy as np
 import pandas as pd
 
 from . import _core as core
+from .model import check_exclusion
 
 
 @dataclass(frozen=True)
@@ -32,6 +33,9 @@ class Analogue:
     bandwidth : > 0 switches to Gaussian-kernel weights with this bandwidth (embedding units).
     kernel_block : kernel mode; count each block of `horizon` anchors as one observation in the
         effective sample size (recommended, since their outcomes overlap).
+    In kNN mode, settings whose exclusion zone would fill more than a quarter of the history
+    (2k analogues spaced `exclusion` apart, against min(lookback, min_history) rows) are rejected,
+    because the "neighbours" would then be a near-uniform sample of the past.
     lookback : candidate history in rows (None = all past rows).
     min_history : rows before the first forecast.
     k_min : minimum analogues (or effective sample) for a regime group to be used.
@@ -47,14 +51,27 @@ class Analogue:
     min_history: int = 1000
     k_min: int = 5
 
+    def __post_init__(self):
+        if self.horizon < 1 or self.k < 1 or self.min_history < 0:
+            raise ValueError("horizon and k must be >= 1 and min_history >= 0")
+        if self.bandwidth <= 0:
+            excl = self.horizon if self.exclusion is None else self.exclusion
+            check_exclusion(self.k, self.regime, excl, min(self.lookback or 10**9, self.min_history))
+
     def _args(self, embedding, targets, state, delay):
         emb = np.ascontiguousarray(np.asarray(embedding, float).reshape(len(embedding), -1))
         y = np.ascontiguousarray(np.asarray(targets, float).reshape(len(targets), -1))
         if len(emb) != len(y):
             raise ValueError(f"embedding has {len(emb)} rows but targets has {len(y)}")
-        st = np.zeros(len(emb), np.uint8) if state is None else np.ascontiguousarray(state, np.uint8)
-        if len(st) != len(emb):
-            raise ValueError("state must have one entry per row")
+        if state is None:
+            st = np.zeros(len(emb), np.uint8)
+        else:
+            s = np.asarray(state, float).ravel()
+            if len(s) != len(emb):
+                raise ValueError("state must have one entry per row")
+            if not np.isin(s, (0, 1)).all():
+                raise ValueError("state must be 0 (calm) or 1 (high volatility) at every row, with no NaN")
+            st = np.ascontiguousarray(s, np.uint8)
         delay = self.horizon if delay is None else delay
         excl = self.horizon if self.exclusion is None else self.exclusion
         regime = self.regime and state is not None
@@ -86,7 +103,7 @@ class Analogue:
         """
         args, p = self._args(embedding, targets, state, delay)
         out = core.forecast(
-            *args, self.bandwidth, args[4] if (self.kernel_block and self.bandwidth > 0) else 0
+            *args, self.bandwidth, self.horizon if (self.kernel_block and self.bandwidth > 0) else 0
         )
         cols = (
             [f"mean_{i}" for i in range(p)] + [f"se_{i}" for i in range(p)] + ["n_analogues", "p_high_regime"]
@@ -105,7 +122,9 @@ class Analogue:
 def volatility_forecast(prices, horizon=24, kernel=True, **overrides):
     """Analogue forecast of mean squared log return over the next `horizon` bars.
 
-    prices : DataFrame with open/high/low/close columns (any bar size).
+    prices : DataFrame with open/high/low/close columns and a DatetimeIndex. Intraday bars use the
+             hourly preset (vol.HOURLY), daily or longer bars the daily one (vol.DAILY_M for
+             horizon 22, else vol.DAILY_W), with h = horizon.
     kernel : use the recommended Gaussian-kernel settings (bandwidth 0.6, overlap-aware sample size);
              False gives the paper's pre-registered kNN analogue.
     overrides : any field of vol.VolConfig (e.g. m, k, min_hist, long_halflife).
@@ -115,8 +134,13 @@ def volatility_forecast(prices, horizon=24, kernel=True, **overrides):
     from . import model as M
     from . import vol as V
 
-    base = V.HOURLY if horizon == 24 else replace(V.DAILY_W, h=horizon)
-    cfg = replace(base, bandwidth=0.6 if kernel else 0.0, kernel_block=kernel, **overrides)
+    bar = pd.Series(prices.index[:200]).diff().median()
+    if bar < pd.Timedelta(hours=20):
+        base = V.HOURLY
+    else:
+        base = V.DAILY_M if horizon == 22 else V.DAILY_W
+    # one replace, so the kNN exclusion check sees the final settings
+    cfg = replace(base, h=horizon, bandwidth=0.6 if kernel else 0.0, kernel_block=kernel, **overrides)
     d = V.VolData(M.Market(prices), cfg)
     log_f, _, F = V.analogue(d, cfg)
     return pd.DataFrame(

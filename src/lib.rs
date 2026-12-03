@@ -1,3 +1,6 @@
+// `!(x > 0.0)` is used on purpose throughout: unlike `x <= 0.0`, it is also true for NaN.
+#![allow(clippy::neg_cmp_op_on_partial_ord)]
+
 mod analog;
 mod backtest;
 mod features;
@@ -7,10 +10,33 @@ mod legacy;
 mod tails;
 
 use numpy::{IntoPyArray, PyArray1, PyArray2, PyArrayMethods, PyReadonlyArray1, PyReadonlyArray2};
+use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
 
 type A1<'py> = Bound<'py, PyArray1<f64>>;
+type Arr<'py, T> = Bound<'py, PyArray1<T>>;
+type A2<'py, T> = Bound<'py, PyArray2<T>>;
+
+/// Reject bad shapes here, so callers get a ValueError instead of a Rust panic.
+fn check(ok: bool, msg: impl FnOnce() -> String) -> PyResult<()> {
+    if ok {
+        Ok(())
+    } else {
+        Err(PyValueError::new_err(msg()))
+    }
+}
+
+fn same_len(n: usize, arrays: &[(&str, usize)]) -> PyResult<()> {
+    for &(name, len) in arrays {
+        check(len == n, || format!("{name} has {len} rows, expected {n}"))?;
+    }
+    Ok(())
+}
+
+fn binary_state(state: &[u8]) -> PyResult<()> {
+    check(state.iter().all(|&s| s <= 1), || "state must be 0 or 1".into())
+}
 
 fn to2d<'py>(py: Python<'py>, flat: Vec<f64>, cols: usize) -> PyResult<Bound<'py, PyArray2<f64>>> {
     let rows = flat.len() / cols;
@@ -28,8 +54,10 @@ fn py_features<'py>(
     halflife: f64,
     atr_len: usize,
     regime_len: usize,
-) -> PyResult<(A1<'py>, A1<'py>, A1<'py>, Bound<'py, PyArray1<u8>>)> {
+) -> PyResult<(A1<'py>, A1<'py>, A1<'py>, Arr<'py, u8>)> {
     let (h, l, c) = (h.as_slice()?, l.as_slice()?, c.as_slice()?);
+    same_len(c.len(), &[("high", h.len()), ("low", l.len())])?;
+    check(atr_len >= 1, || "atr_len must be >= 1".into())?;
     let r = features::log_returns(c);
     let sig = features::ewma_vol(&r, halflife);
     let a = features::atr(h, l, c, atr_len);
@@ -51,11 +79,12 @@ fn embed<'py>(
     m: usize,
     normalize: bool,
 ) -> PyResult<Bound<'py, PyArray2<f64>>> {
-    to2d(
-        py,
-        analog::embed(r.as_slice()?, sigma.as_slice()?, w, m, normalize),
-        m,
-    )
+    let (r, sigma) = (r.as_slice()?, sigma.as_slice()?);
+    same_len(r.len(), &[("sigma", sigma.len())])?;
+    check(m >= 1 && w.is_multiple_of(m), || {
+        format!("window {w} must be divisible by m = {m}")
+    })?;
+    to2d(py, analog::embed(r, sigma, w, m, normalize), m)
 }
 
 /// (R long, R short, up) per anchor for the trade rule (stop = sl_mult*ATR, target = rr*stop).
@@ -73,18 +102,32 @@ fn labels<'py>(
     max_hold: usize,
     cost: f64,
 ) -> PyResult<(A1<'py>, A1<'py>, A1<'py>)> {
-    let (rl, rs, up) = analog::labels(
+    let (o, h, l, c, atr) = (
         o.as_slice()?,
         h.as_slice()?,
         l.as_slice()?,
         c.as_slice()?,
         atr.as_slice()?,
-        sl_mult,
-        rr,
-        max_hold,
-        cost,
     );
+    same_len(
+        c.len(),
+        &[
+            ("open", o.len()),
+            ("high", h.len()),
+            ("low", l.len()),
+            ("atr", atr.len()),
+        ],
+    )?;
+    let (rl, rs, up) = analog::labels(o, h, l, c, atr, sl_mult, rr, max_hold, cost);
     Ok((rl.into_pyarray(py), rs.into_pyarray(py), up.into_pyarray(py)))
+}
+
+fn check_analogue_inputs(n: usize, ny: usize, state: &[u8], m: usize, p: usize) -> PyResult<()> {
+    check(m >= 1 && p >= 1, || {
+        "embedding and targets need at least one column".into()
+    })?;
+    same_len(state.len(), &[("embedding", n), ("targets", ny)])?;
+    binary_state(state)
 }
 
 /// Analogue forecast of each column of `y` (n x p). Output n x (2p+2): means, standard errors,
@@ -111,6 +154,7 @@ fn forecast<'py>(
 ) -> PyResult<Bound<'py, PyArray2<f64>>> {
     let (m, p) = (emb.as_array().ncols(), y.as_array().ncols());
     let (e, st, y) = (emb.as_slice()?, state.as_slice()?, y.as_slice()?);
+    check_analogue_inputs(e.len() / m.max(1), y.len() / p.max(1), st, m, p)?;
     let prm = analog::Params {
         w,
         delay,
@@ -145,9 +189,10 @@ fn neighbours<'py>(
     excl: usize,
     regime: bool,
     warmup: usize,
-) -> PyResult<(Bound<'py, PyArray2<i64>>, Bound<'py, PyArray2<f64>>)> {
+) -> PyResult<(A2<'py, i64>, A2<'py, f64>)> {
     let (m, p) = (emb.as_array().ncols(), y.as_array().ncols());
     let (e, st, y) = (emb.as_slice()?, state.as_slice()?, y.as_slice()?);
+    check_analogue_inputs(e.len() / m.max(1), y.len() / p.max(1), st, m, p)?;
     let prm = analog::Params {
         w,
         delay,
@@ -258,6 +303,8 @@ fn py_backtest<'py>(
     };
     let (o, h, l, c) = (o.as_slice()?, h.as_slice()?, l.as_slice()?, c.as_slice()?);
     let (d, s, z) = (dir.as_slice()?, stop_dist.as_slice()?, size.as_slice()?);
+    #[rustfmt::skip]
+    same_len(c.len(), &[("open", o.len()), ("high", h.len()), ("low", l.len()), ("dir", d.len()), ("stop_dist", s.len()), ("size", z.len())])?;
     let (eq, t) = py.detach(|| backtest::run(o, h, l, c, d, s, z, &p));
     let out = PyDict::new(py);
     out.set_item("entry_bar", t.entry_bar.into_pyarray(py))?;
@@ -278,8 +325,9 @@ fn legacy_v1<'py>(
     h: PyReadonlyArray1<f64>,
     l: PyReadonlyArray1<f64>,
     c: PyReadonlyArray1<f64>,
-) -> PyResult<(Bound<'py, PyArray1<i8>>, A1<'py>, A1<'py>, A1<'py>, A1<'py>)> {
+) -> PyResult<(Arr<'py, i8>, A1<'py>, A1<'py>, A1<'py>, A1<'py>)> {
     let (h, l, c) = (h.as_slice()?, l.as_slice()?, c.as_slice()?);
+    same_len(c.len(), &[("high", h.len()), ("low", l.len())])?;
     let o = py.detach(|| legacy::signals(h, l, c));
     Ok((
         o.dir.into_pyarray(py),

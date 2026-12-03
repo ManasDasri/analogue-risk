@@ -3,7 +3,8 @@ message: "If you use this software, please cite it as below."
 title: "analogue-risk: regime-conditioned analogue forecasting of financial risk"
 type: software
 version: 2.0.0
-license: MIT
+doi: 10.5281/zenodo.24795155
+license: Apache-2.0
 repository-code: "https://github.com/ManasDasri/analogue-risk"
 authors:
   - family-names: Dasari

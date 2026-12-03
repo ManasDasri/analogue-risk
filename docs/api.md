@@ -11,7 +11,7 @@ Analogue forecast of the mean squared log return over the next `horizon` bars.
 
 | Argument | Meaning |
 |---|---|
-| `prices` | DataFrame with `open`, `high`, `low`, `close` columns, any bar size |
+| `prices` | DataFrame with `open`, `high`, `low`, `close` columns and a DatetimeIndex; intraday bars use the hourly preset, daily bars the daily one (`DAILY_M` for horizon 22, else `DAILY_W`) |
 | `horizon` | forecast horizon in bars (24 hourly = one day; 5 or 22 daily) |
 | `kernel` | `True`: recommended Gaussian-kernel analogue (bandwidth 0.6, overlap-aware effective sample size). `False`: the paper's pre-registered kNN analogue |
 | `**overrides` | any field of `vol.VolConfig`, e.g. `m`, `k`, `min_hist`, `long_halflife` |
@@ -49,7 +49,7 @@ distribution (quantiles, expected shortfall).
 
 | Function | Description |
 |---|---|
-| `binance(symbol, interval="1h", start="2018-01-01")` | Binance spot klines; falls back to `data.binance.vision` when the API is geo-blocked (`SQ_BINANCE_SOURCE=archive` forces it) |
+| `binance(symbol, interval="1h", start="2018-01-01")` | Binance spot klines; falls back to `data.binance.vision` when the API is geo-blocked (`ANALOGUE_RISK_BINANCE_SOURCE=archive` forces it) |
 | `yahoo(symbol, start="1990-01-01", adjusted=False)` | Yahoo daily bars; `adjusted=True` includes distributions (funds only) |
 | `resample(df, rule)` | aggregate bars, e.g. `"4h"`, `"1D"` |
 | `drop_bad_ticks(df, k=8, reversal=0.7, window=20)` | remove isolated bad prints (applied to Yahoo data) |

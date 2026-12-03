@@ -1,10 +1,11 @@
 # analogue-risk
 
 [![CI](https://github.com/ManasDasri/analogue-risk/actions/workflows/ci.yml/badge.svg)](https://github.com/ManasDasri/analogue-risk/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)](https://www.python.org/)
 [![Rust](https://img.shields.io/badge/rust-stable-orange.svg?logo=rust)](https://www.rust-lang.org/)
 [![PyO3](https://img.shields.io/badge/bindings-PyO3%20%2B%20maturin-6b4fbb.svg)](https://pyo3.rs/)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24795155.svg)](https://doi.org/10.5281/zenodo.24795155)
 [![FixMySlop grade](https://fix-my-slop.vercel.app/badge/ManasDasri/analogue-risk)](https://fix-my-slop.vercel.app/r/ManasDasri/analogue-risk)
 
 **Regime-conditioned analogue forecasting of market risk, with self-exciting tail-risk gating.**
@@ -47,14 +48,17 @@ idx, w = model.neighbours(embedding, targets, state=regime)  # the analogues beh
 
 The study was **pre-registered**: after a development study on 9 assets, eight hypotheses, the
 models, a list of 15 new assets and the analysis code were committed and tagged
-[`prereg-v1`](PREREGISTRATION.md) before any of those assets' data was downloaded.
-**All eight replicated** ([`results/confirmatory/hypotheses.md`](results/confirmatory/hypotheses.md);
-no deviations: [`DEVIATIONS.md`](results/confirmatory/DEVIATIONS.md)).
+[`prereg-v1`](PREREGISTRATION.md) before any of those assets' data was downloaded
+(the tag is archived on Zenodo, [doi:10.5281/zenodo.24795156](https://doi.org/10.5281/zenodo.24795156); the archive is dated
+2026-12-03, so it shows the tag has not changed since then, not when it was made).
+**All eight came out as in development** ([`results/confirmatory/hypotheses.md`](results/confirmatory/hypotheses.md);
+no deviations: [`DEVIATIONS.md`](results/confirmatory/DEVIATIONS.md)). For H1, H2 and H7 that
+means no significant difference; these are non-rejections, not tests of equivalence.
 
 | Question | Development (9 assets) | Confirmatory (15 new assets) |
 |---|---|---|
 | Does analogue matching predict **direction**? (H1) | No: mean IC −0.004, best deflated Sharpe 0.58 | **No**: mean IC +0.003 (p = 0.60), best deflated Sharpe 0.46 |
-| Analogue+HAR vs HAR for **volatility** (H2) | tie (median QLIKE ratio 1.012); in 90% MCS 14/15 | **tie** (1.001); in MCS 23/25 (HAR 24, GARCH 20) |
+| Analogue+HAR vs HAR for **volatility** (H2) | no significant difference (median QLIKE ratio 1.012); in 90% MCS 14/15 | **no significant difference** (1.001); in MCS 23/25 (HAR 24, GARCH 20) |
 | Analogue alone vs HAR (H3) | worse (1.103) | **worse** (1.087, Holm p < 0.001) |
 | Gaussian kernel vs kNN analogue (H4) | better (0.967), found post hoc | **better** (0.953, Holm p < 10⁻⁶) |
 | Gradient-boosted trees vs HAR (H5) | worse (1.52), in MCS 0/15 | **worse** (1.42), in MCS 2/25 |
@@ -131,7 +135,7 @@ Following Chassot & Audrino (2026, IJF), `--only e9` re-estimates HAR at every b
 windows fixed in advance (hourly 2190/8760 bars, daily 250/1000), alone and averaged with the
 analogue ([`results/confirmatory/e9_rolling_har.md`](results/confirmatory/e9_rolling_har.md)). On
 this study's squared-return target, rolling HAR does not beat the expanding per-fold fit, and
-the Analogue+HAR tie survives: against long-window rolling HAR the combination is statistically
+the Analogue+HAR result (no significant difference from HAR) survives: against long-window rolling HAR the combination is statistically
 indistinguishable (Wilcoxon p = 0.45 development, 0.47 confirmatory); against short-window rolling
 HAR it is significantly better (confirmatory p < 1e-4), because averaging steadies a noisy fit.
 
@@ -140,7 +144,7 @@ HAR it is significantly better (confirmatory p < 1e-4), because averaging steadi
 The main study measures volatility with squared bar returns. For the eight crypto series,
 `--only e10` replaces them with realised variance from Binance 5-minute returns, as target and
 as HAR/analogue input ([`results/confirmatory/e10_intraday_rv.md`](results/confirmatory/e10_intraday_rv.md)).
-The tie holds: Analogue+HAR stays in the 90% MCS for 8 of 8 series and is never significantly
+It holds: Analogue+HAR stays in the 90% MCS for 8 of 8 series and is never significantly
 worse than HAR at 5% (BTC and ETH p = 0.08), and never significantly better (its loss is
 slightly lower for three series and slightly higher for five). The analogue
 alone is significantly worse than HAR in 6 of 8. With this cleaner target, rolling-window HAR
@@ -161,7 +165,7 @@ it changes standard errors and the minimum-sample gate, not the forecast mean.
 
 **Binance access.** Binance's REST API refuses some regions (e.g. HTTP 451 in the US). The loader
 then falls back to the public bulk archive at `data.binance.vision` (or set
-`SQ_BINANCE_SOURCE=archive`). The two official sources agree on 99.94% of bars but not all (the
+`ANALOGUE_RISK_BINANCE_SOURCE=archive`; the old name `SQ_BINANCE_SOURCE` still works). The two official sources agree on 99.94% of bars but not all (the
 archive contains a misaligned window during a February 2018 outage and a few bars differing around
 exchange maintenance), so an archive-built series fails the snapshot check below and results can
 differ marginally from the paper; the loader warns when this happens.
@@ -180,11 +184,13 @@ genuine events such as 2020-03-12.
 
 ## Install
 
+Not on PyPI yet and no release has been tagged, so install from source (needs a Rust toolchain):
+
 ```bash
-pip install analogue-risk     # once published to PyPI; prebuilt wheels for Linux, macOS, Windows
-# or from a GitHub release:  pip install analogue_risk-2.0.0-<platform>.whl
-# or from source (needs Rust): pip install git+https://github.com/ManasDasri/analogue-risk
+pip install git+https://github.com/ManasDasri/analogue-risk
 ```
+Pushing a `v*` tag runs `.github/workflows/release.yml`, which builds wheels for Linux, macOS and
+Windows and attaches them to a GitHub Release (and publishes to PyPI once that is configured).
 An installed package caches downloaded data in `~/.cache/analogue-risk` (override with
 `ANALOGUE_RISK_DATA`); a source checkout uses `data/`.
 
@@ -193,9 +199,9 @@ An installed package caches downloaded data in `~/.cache/analogue-risk` (overrid
 ```bash
 git clone https://github.com/ManasDasri/analogue-risk && cd analogue-risk
 curl https://sh.rustup.rs -sSf | sh             # Rust toolchain
-uv venv --python 3.12 && uv pip install maturin numpy pandas scipy matplotlib tabulate pytest
+uv venv --python 3.12 && uv pip install maturin numpy pandas scipy matplotlib scikit-learn tabulate pytest
 .venv/bin/maturin develop --release              # builds the Rust core into analogue_risk._core
-.venv/bin/python -m pytest tests                 # 15 correctness tests
+.venv/bin/python -m pytest tests                 # Python tests (cargo test runs the Rust ones)
 .venv/bin/python -m analogue_risk.experiments               # development tables -> results/  (~35 min on an M4)
 .venv/bin/python -m analogue_risk.experiments --universe confirmatory --only e1 e2 e3 e4 e5 e8
 .venv/bin/python -m analogue_risk.hypotheses results/confirmatory   # pre-registered tests
@@ -211,7 +217,8 @@ trade, planted-signal recovery vs. random walk, MCS behaviour, and the bootstrap
 ## Checking the Pine port against TradingView
 
 The Rust port of the original strategy (`src/legacy.rs`) can be checked against TradingView's own
-backtest. In TradingView, add `codes/script.pine` (default inputs) to `BINANCE:BTCUSDT`, 1h, set
+backtest. In TradingView, add [`codes/script.pine`](codes/script.pine) (the original v1 strategy,
+from [ManasDasri/1DStoch](https://github.com/ManasDasri/1DStoch); default inputs) to `BINANCE:BTCUSDT`, 1h, set
 the chart timezone to UTC, open *Strategy Tester -> List of Trades*, export the CSV, save it as
 `tests/data/tradingview_btcusdt_1h.csv`, and run
 
@@ -230,7 +237,9 @@ python/analogue_risk/      data.py, model.py (direction + v1 + gates), vol.py (r
 paper/          research/ (journal manuscript), softwarex/ (software paper), refs.bib,
                 make_tables.py (every table generated from results/*.csv)
 PREREGISTRATION.md   frozen confirmatory plan (tag prereg-v1)
-tests/          test_core.py
+tests/          test_core.py (causality, likelihoods, backtests), test_stats_var.py (statistics, VaR),
+                test_inputs.py (input validation)
+codes/          script.pine (the original TradingView strategy, v1)
 results/        development e1..e8 tables (.md + .csv), confirmatory/, figures/, config.json,
                 dev/ (calibration-period design study)
 ```
@@ -246,10 +255,14 @@ results/        development e1..e8 tables (.md + .csv), confirmatory/, figures/,
 
 ## Citation
 
-If you use this code, please cite the accompanying papers (in preparation) by M. G. Dasari,
-V. KVS and K. N. Meera, Amrita Vishwa Vidyapeetham, Bengaluru.
+If you use this code, please cite the software ([doi:10.5281/zenodo.24795155](https://doi.org/10.5281/zenodo.24795155), which always
+resolves to the latest archived version; see [`CITATION.cff`](CITATION.cff)) and the accompanying
+papers (in preparation) by M. G. Dasari, V. KVS and K. N. Meera, Amrita Vishwa Vidyapeetham,
+Bengaluru.
 
 ## License
 
-[MIT](LICENSE) © 2026 Manas Ganesh Dasari. The MIT license applies to the source code in this
-repository; the underlying method is also the subject of a patent by the authors.
+[Apache License 2.0](LICENSE) © 2026 Manas Ganesh Dasari. The underlying method is also the
+subject of a patent by the authors. Apache-2.0 includes an express patent licence (section 3):
+each contributor grants users a licence to any of their patents that their contributions to this
+code would infringe, for using, modifying and distributing it under the licence's terms.

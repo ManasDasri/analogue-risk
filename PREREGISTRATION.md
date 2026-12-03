@@ -1,5 +1,10 @@
 # Pre-registration: confirmatory evaluation of analogue risk forecasting
 
+> **Archive.** The registered version of this file is the one at tag `prereg-v1`. That tag is
+> archived on Zenodo: [doi:10.5281/zenodo.24795156](https://doi.org/10.5281/zenodo.24795156) (archived 2026-12-03, after the
+> confirmatory analysis; it fixes the tag's contents from that date, while the tag itself records
+> the registration commit).
+
 **Status:** frozen. This file, the analysis code (`python/sq/hypotheses.py`) and all model code are
 committed and pushed to GitHub *before* any confirmatory data is downloaded. The Git commit
 timestamp is the registration date. No data for the confirmatory assets had been downloaded by
