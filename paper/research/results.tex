@@ -14,7 +14,9 @@ hourly, $h=5$ daily).}
 
 Table~\ref{tab:hyp} and Figure~\ref{fig:hyp} summarise the pre-registered tests. Every
 development-set finding that was registered as a hypothesis replicated on the fifteen
-confirmatory assets, with no deviation from the registered plan and no series excluded. The
+confirmatory assets, with no deviation from the registered plan and no series excluded. Three of
+the eight (H1, H2, H7) predicted no difference; for these, ``replicated'' means the confirmatory
+test did not reject, which is weaker than a demonstrated equivalence. The
 subsections below report each part of the study, development and confirmatory sets side by side.
 
 \begin{table}[t]
@@ -69,7 +71,7 @@ median ratio 1.001 in the confirmatory set) and remains in the 90\% model confid
 unchanged when bootstrap block lengths are chosen automatically (Appendix~\ref{app:rob}). This
 replicates, prospectively and across asset classes, the finding of \citet{andrada2016} for the
 S\&P 100: combining nearest-neighbour and model-based forecasts does not reliably improve
-statistical accuracy. The tie also survives re-estimating HAR at every bar on rolling windows and,
+statistical accuracy. This result also survives re-estimating HAR at every bar on rolling windows and,
 for the crypto series, measuring volatility with 5-minute realised variance
 (Appendix~\ref{app:rob}). Gradient-boosted trees
 given a superset of the same information are the worst model, with median QLIKE 42--52\% above
@@ -211,7 +213,7 @@ the standard models and yields well-calibrated tail forecasts with a transparent
 
 \paragraph{Why pre-registration mattered} Two development findings could have been overstated
 without the confirmatory test. The analogue VaR was the best-calibrated model in development but
-only tied with FHS on new assets; the kernel variant, found after the development design was
+did not differ significantly from FHS on new assets; the kernel variant, found after the development design was
 fixed, might have been dismissed as a lucky ablation but replicated with $p<10^{-6}$.
 Pre-registration separated these cases at negligible cost.
 
@@ -285,7 +287,7 @@ re-estimated frequently on a rolling window. We therefore re-estimated HAR at ev
 windows fixed before the analysis (hourly: 2,190 and 8,760 bars; daily: 250 and 1,000 bars), alone
 and averaged with the analogue (Table~\ref{tab:robroll}). On this study's squared-return target the
 rolling fits do not improve on the expanding per-fold fit, short windows least of all. The
-Analogue+HAR tie is unaffected: across series the combination is statistically indistinguishable
+Analogue+HAR result is unaffected: across series the combination is statistically indistinguishable
 from long-window rolling HAR (individual series differ in both directions), and for the daily series
 it is significantly better than short-window rolling HAR, because averaging with the analogue
 steadies a noisy fit.

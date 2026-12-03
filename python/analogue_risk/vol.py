@@ -72,7 +72,8 @@ def intraday_rv(bars, fine):
     first return taken from the previous bar's last fine close. Bars without fine data fall back
     to their squared bar return."""
     lr = np.log(fine.close).diff()
-    rv = (lr**2).groupby(fine.index.floor(pd.infer_freq(bars.index[:50]) or "h")).sum(min_count=1)
+    bar = pd.Series(bars.index[:50]).diff().median()  # bar length; robust to gaps
+    rv = (lr**2).groupby(fine.index.floor(bar)).sum(min_count=1)
     rv = rv.reindex(bars.index)
     sq = np.log(bars.close).diff() ** 2
     return rv.fillna(sq).fillna(0.0).to_numpy()
@@ -158,7 +159,7 @@ def analogue(d, vc=None, **over):
         vc.h,
         prm["lookback"],
         prm["k"],
-        vc.k_min,
+        prm["k_min"],
         prm["excl"],
         prm["regime"],
         vc.warmup,

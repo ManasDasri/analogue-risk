@@ -29,7 +29,7 @@ pub struct Params {
 
 /// Row-major n x m embedding; NaN rows where the window is incomplete.
 pub fn embed(r: &[f64], sigma: &[f64], w: usize, m: usize, normalize: bool) -> Vec<f64> {
-    assert!(m >= 1 && w % m == 0, "window must be divisible by m");
+    assert!(m >= 1 && w.is_multiple_of(m), "window must be divisible by m");
     let n = r.len();
     let g = w / m;
     let mut cs = vec![0.0; n + 1];
@@ -97,7 +97,8 @@ pub fn transition_prefix(state: &[u8]) -> Vec<[u32; 4]> {
 }
 
 /// Average over the next h steps of P(regime = high | regime now), from a 2-state chain
-/// estimated on the last `lookback` transitions.
+/// estimated on the last `lookback` transitions (in fact lookback + 1 once t > lookback; kept as is
+/// so the published results reproduce, and immaterial at the lookbacks used).
 pub fn markov_pi_high(state: &[u8], pre: &[[u32; 4]], t: usize, lookback: usize, h: usize) -> f64 {
     let lo = t.saturating_sub(lookback).max(1) - 1; // transitions ending in (lo, t]
     let n: Vec<f64> = (0..4).map(|i| (pre[t][i] - pre[lo][i]) as f64).collect();
@@ -349,8 +350,7 @@ fn kernel(
         let s = if prm.regime { state[j] as usize } else { 0 };
         let w = (-z).exp();
         sw[s] += w;
-        if prm.kernel_block > 0 {
-            let b = j / prm.kernel_block;
+        if let Some(b) = j.checked_div(prm.kernel_block) {
             if b != block[s] {
                 sw2[s] += bsum[s] * bsum[s];
                 bsum[s] = 0.0;

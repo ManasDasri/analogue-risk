@@ -43,22 +43,27 @@ pub fn expanding_tail(z: &[f64], start: usize, alpha: f64) -> (Vec<f64>, Vec<f64
     (q, es)
 }
 
-/// For every t >= window - 1: alpha-quantile and mean of values <= it over r[t-window+1..=t].
+/// For every t >= window - 1: alpha-quantile and mean of values <= it over the finite values of
+/// r[t-window+1..=t] (NaN where the window holds none). Non-finite values are skipped, as in
+/// `expanding_tail`.
 pub fn rolling_tail(r: &[f64], window: usize, alpha: f64) -> (Vec<f64>, Vec<f64>) {
     let n = r.len();
     let (mut q, mut es) = (vec![f64::NAN; n], vec![f64::NAN; n]);
     if window == 0 || n < window {
         return (q, es);
     }
-    let mut buf: Vec<f64> = r[..window].to_vec();
-    buf.sort_by(f64::total_cmp);
-    (q[window - 1], es[window - 1]) = tail(&buf, alpha);
-    for t in window..n {
-        let old = r[t - window];
-        let i = buf.partition_point(|&u| u < old);
-        buf.remove(i);
-        insert(&mut buf, r[t]);
-        (q[t], es[t]) = tail(&buf, alpha);
+    let mut buf: Vec<f64> = Vec::with_capacity(window);
+    for t in 0..n {
+        if r[t].is_finite() {
+            insert(&mut buf, r[t]);
+        }
+        if t >= window && r[t - window].is_finite() {
+            let old = r[t - window];
+            buf.remove(buf.partition_point(|&u| u < old));
+        }
+        if t + 1 >= window && !buf.is_empty() {
+            (q[t], es[t]) = tail(&buf, alpha);
+        }
     }
     (q, es)
 }
@@ -86,5 +91,18 @@ mod tests {
             let (q2, e2) = tail(&w, 0.2);
             assert_eq!((q[t], es[t]), (q2, e2));
         }
+    }
+
+    #[test]
+    fn rolling_skips_nan() {
+        let mut r: Vec<f64> = (1..=30).map(f64::from).collect();
+        r[0] = f64::NAN;
+        let (q, _) = rolling_tail(&r, 10, 0.1);
+        let mut w = r[20..30].to_vec();
+        w.sort_by(f64::total_cmp);
+        assert_eq!(q[29], quantile_sorted(&w, 0.1)); // 21.9 with the NaN stuck in the window
+        let mut first: Vec<f64> = r[1..10].to_vec();
+        first.sort_by(f64::total_cmp);
+        assert_eq!(q[9], quantile_sorted(&first, 0.1)); // NaN ignored, not counted
     }
 }
