@@ -5,6 +5,7 @@
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)](https://www.python.org/)
 [![Rust](https://img.shields.io/badge/rust-stable-orange.svg?logo=rust)](https://www.rust-lang.org/)
 [![PyO3](https://img.shields.io/badge/bindings-PyO3%20%2B%20maturin-6b4fbb.svg)](https://pyo3.rs/)
+[![FixMySlop grade](https://fix-my-slop.vercel.app/badge/ManasDasri/analogue-risk)](https://fix-my-slop.vercel.app/r/ManasDasri/analogue-risk)
 
 **Regime-conditioned analogue forecasting of market risk, with self-exciting tail-risk gating.**
 (StochQuant v2.)
